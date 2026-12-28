@@ -67,11 +67,15 @@ function searchUrl(text, engineId) {
   return engine(engineId).url.replace('%s', encodeURIComponent(text));
 }
 
+// Text that starts with a scheme. "example.com:8080" does not: that is a host and a port.
+function hasScheme(s) {
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(s) || /^(about|data|trim|file|view-source|mailto):/i.test(s);
+}
+
 // Decide whether typed text is an address or a search.
 function looksLikeUrl(s) {
   if (/\s/.test(s)) return false;
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return true;
-  if (/^(about|data|trim|file|view-source|mailto):/i.test(s)) return true;
+  if (hasScheme(s)) return true;
   if (/^localhost(:\d+)?([/?#].*)?$/i.test(s)) return true;
   if (/^(\d{1,3}\.){3}\d{1,3}(:\d+)?([/?#].*)?$/.test(s)) return true;
   if (/^\[[0-9a-f:]+\](:\d+)?([/?#].*)?$/i.test(s)) return true;
@@ -85,7 +89,7 @@ function resolveInput(input, engineId) {
   const kw = keywordSearch(s);
   if (kw) return kw.url;
   if (!looksLikeUrl(s)) return searchUrl(s, engineId);
-  if (/^[a-z][a-z0-9+.-]*:/i.test(s) && !/^localhost:/i.test(s)) return s;
+  if (hasScheme(s)) return s;
   if (/^(localhost|(\d{1,3}\.){3}\d{1,3}|\[)/i.test(s)) return `http://${s}`;
   return `https://${s}`;
 }
