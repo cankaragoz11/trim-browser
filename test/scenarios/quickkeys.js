@@ -2,7 +2,8 @@
 // Shortcuts and small helpers: Ctrl+Shift+E opens and closes the side panel (from a page and
 // from the toolbar), Ctrl+M mutes and unmutes the active tab with a note, a finished download
 // shows a note whose button shows the file in its folder, Ctrl+Shift+K duplicates the tab,
-// Ctrl+Shift+T brings back a closed window (or the tab closed after it), and the downloads list
+// Ctrl+Shift+T brings back a closed window (or the tab closed after it) until the history is
+// cleared, and the downloads list
 // gets a search box that survives its updates.
 const fs = require('fs');
 const os = require('os');
@@ -110,6 +111,20 @@ module.exports = async ({ api, wait, waitFor, ui, key, shot }) => {
     assert(!w.buildState().closedWindow, 'nothing left to reopen');
     w3.win.close();
     await waitFor(() => api.windows.length === 1, 'closed again');
+
+    // --- clearing the history forgets closed windows too, like closed tabs
+    assert(w.buildState().closedWindow, 'the window could come back');
+    const hist = w.tabs.create('trim://history/');
+    const inHist = (js) => hist.view.webContents.executeJavaScript(js, true);
+    await waitFor(() => hist.view && !hist.view.webContents.isLoading() && inHist('!document.getElementById("clear").hidden'), 'history page with its clear button');
+    await inHist('document.getElementById("clear").click()'); // asks first
+    await inHist('document.getElementById("clear").click()');
+    await waitFor(() => api.stores.historyIndex.size === 0, 'history cleared');
+    key(hist.view.webContents, 'T', ['control', 'shift']);
+    await wait(500);
+    assert(api.windows.length === 1, 'Ctrl+Shift+T brings no window back after clearing the history');
+    assert(!w.buildState().closedWindow && !w.buildState().canReopen, 'nothing offered to reopen');
+    w.tabs.close(hist.id);
 
     // --- close duplicate tabs: the active one stays, a #part doesn't make it different; Undo
     // puts them back where they were

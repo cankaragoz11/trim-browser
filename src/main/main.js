@@ -633,6 +633,7 @@ async function clearData(what = {}) {
   if (what.history) {
     stores.historyIndex.clear();
     for (const w of windows) if (!w.private) w.tabs.closed = [];
+    closedWindows.length = 0;
   }
   if (what.cache) await normalProfile.session.clearCache();
   if (what.cookies) await normalProfile.session.clearStorageData();
